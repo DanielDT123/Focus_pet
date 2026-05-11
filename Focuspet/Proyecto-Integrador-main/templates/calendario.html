@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="cal-nav">
+    <a href="{{ prev_month_url }}" class="btn mini">« Mes anterior</a>
+    <span class="mes-label">{{ label_mes }}</span>
+    <a href="{{ next_month_url }}" class="btn mini">Mes siguiente »</a>
+</div>
+
+<div class="cal-scroll">
+<table class="cal-grid" aria-label="Calendario mensual">
+    <thead>
+        <tr>
+            <th>Lun</th><th>Mar</th><th>Mié</th><th>Jue</th><th>Vie</th><th>Sáb</th><th>Dom</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for semana in semanas %}
+        <tr>
+            {% for cel in semana %}
+            <td class="celdia {% if cel.iso==fecha_hoy %}hoy{% endif %}" {% if cel.iso %}data-date="{{ cel.iso }}"{% endif %}>
+                {% if cel.day %}
+                <div class="dnum-row">
+                    <a class="dnum" href="/lista?fecha={{ cel.iso }}">{{ cel.day }}</a>
+                    <span class="carga-mini" aria-hidden="true"></span>
+                </div>
+                {% if budget_map.get(cel.iso) %}
+                <span class="budget-mini">{{ budget_map[cel.iso] }} min</span>
+                {% endif %}
+                <ul class="mini-tasks">
+                    {% for tt in cel.tasks %}
+                    <li class="{% if tt.completada %}ok{% endif %}" title="{{ tt.nombre }}">
+                        {% if tt.completada %}✓ {% endif %}
+                        {{- tt.nombre[:18] ~ ('…' if tt.nombre|length > 18 else '') }}
+                    </li>
+                    {% endfor %}
+                    {% for tt in marcadores_por_dia.get(cel.iso, []) %}
+                    <li class="marcador-vence" title="Vence: {{ tt.nombre }}">
+                        {{- tt.nombre[:16] ~ ('…' if tt.nombre|length > 16 else '') }}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<div class="leyenda-cal">
+    <span class="leyenda-item"><span class="leyenda-dot dot-verde"></span>Carga baja</span>
+    <span class="leyenda-item"><span class="leyenda-dot dot-amarillo"></span>Carga media</span>
+    <span class="leyenda-item"><span class="leyenda-dot dot-rojo"></span>Carga alta</span>
+    <span class="leyenda-sep">— Pronóstico activo los próximos 7 días</span>
+</div>
+{% endblock %}

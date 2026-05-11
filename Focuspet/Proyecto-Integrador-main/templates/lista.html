@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if error %}
+<div class="alerta-error" role="alert">{{ error }}</div>
+{% endif %}
+
+<div class="fecha-nav">
+    <form method="get" action="/lista" class="fecha-form">
+        <label for="f">Día:</label>
+        <input type="date" id="f" name="fecha" value="{{ fecha_actual }}">
+        <button type="submit" class="btn mini">Ver</button>
+    </form>
+    <a class="btn mini" href="/calendario">Ver calendario mensual</a>
+</div>
+
+{% if minutos_objetivo %}
+<div class="progreso-dia panel">
+    {% set pct = [minutos_usados * 100 // minutos_objetivo, 100] | min %}
+    <div class="progreso-header">
+        <span class="progreso-texto">
+            <strong>{{ minutos_usados }}</strong> / {{ minutos_objetivo }} min planificados
+        </span>
+        <span class="progreso-pct {% if pct >= 100 %}completo{% endif %}">{{ pct }}%</span>
+    </div>
+    <div class="progreso-barra-wrap">
+        <div class="progreso-barra {% if pct >= 100 %}completo{% elif pct >= 60 %}medio{% endif %}"
+             style="width: {{ pct }}%"></div>
+    </div>
+    {% if minutos_completados > 0 %}
+    <p class="estudio-ok">✓ Sesión de estudio completada · {{ minutos_completados }} min registrados</p>
+    {% endif %}
+    <details class="budget-edit">
+        <summary>Cambiar objetivo</summary>
+        <form method="post" action="/lista/config-dia" class="budget-form">
+            <input type="hidden" name="fecha" value="{{ fecha_actual }}">
+            <input type="number" name="minutos_objetivo" min="1" max="1440" value="{{ minutos_objetivo }}" required>
+            <button type="submit" class="btn mini">Guardar</button>
+        </form>
+    </details>
+</div>
+{% else %}
+<div class="budget-hint panel">
+    Sin objetivo de minutos para este día —
+    <details class="budget-edit budget-edit-inline">
+        <summary>establecer ahora</summary>
+        <form method="post" action="/lista/config-dia" class="budget-form">
+            <input type="hidden" name="fecha" value="{{ fecha_actual }}">
+            <input type="number" name="minutos_objetivo" min="1" max="1440" placeholder="ej. 120" required>
+            <button type="submit" class="btn mini">Guardar</button>
+        </form>
+    </details>
+    o <a href="/planificacion">crea un plan de estudio</a> para generarlo automáticamente.
+</div>
+{% endif %}
+
+<section class="panel">
+    <h3>Nueva tarea</h3>
+    <form class="form-stack" method="post" action="/tareas/nueva">
+        <input type="hidden" name="fecha" value="{{ fecha_actual }}">
+        <label>Nombre<input type="text" name="nombre" required maxlength="200" placeholder="Estudiar capítulo"></label>
+        <label>Hora (opc.)<input type="time" name="hora"></label>
+        <label>Dificultad 1–5<input type="number" name="dificultad" min="1" max="5" value="3"></label>
+        <label>Minutos estimados<input type="number" name="duracion_minutos" min="1" max="480" value="45"></label>
+        <label class="label-check"><input type="checkbox" name="movible" checked> Tarea movible (puedo hacerla antes de la fecha)</label>
+        <button type="submit" class="btn ace">Guardar nueva</button>
+    </form>
+</section>
+
+{% if marcadores_hoy %}
+<section class="deadline-section">
+    <h3>Vence hoy</h3>
+    {% for t in marcadores_hoy %}
+    <article class="tarjeta deadline-marker">
+        <header>
+            <span class="vence-badge">Vence hoy</span>
+            {{ t.nombre }}
+        </header>
+        <p class="meta">
+            Lo tienes planificado para
+            <a href="/lista?fecha={{ t.fecha_trabajo.isoformat() }}">{{ t.fecha_trabajo.strftime("%d/%m") }}</a>
+        </p>
+    </article>
+    {% endfor %}
+</section>
+{% endif %}
+
+<section class="lista-tareas">
+    <h3>Tareas ordenadas por dificultad</h3>
+    {% if not tareas %}
+    <p class="empty-msg">Este día está libre 🎉 Añade arriba o cambia fecha.</p>
+    {% endif %}
+    {% for t in tareas %}
+
+    {% if t.is_estudio %}
+    {# ── Tarjeta de sesión de estudio ── #}
+    <article class="tarjeta tarjeta-estudio {% if t.completada %}hecha{% endif %}">
+        <div class="tarjeta-vista">
+            <span class="tarjeta-nombre">📚 {{ t.nombre }}</span>
+            <span class="tarjeta-meta">{{ t.duracion_minutos }} min · sesión de estudio</span>
+        </div>
+        <div class="acciones">
+            {% if t.completada %}
+            <form method="post" action="/tareas/{{ t.id }}/toggle-completado">
+                <button type="submit" class="btn mini ok">Desmarcar</button>
+            </form>
+            {% else %}
+            <form method="post" action="/tareas/{{ t.id }}/completar-estudio" class="form-completar-estudio">
+                <label class="completar-label">
+                    Min. realizados
+                    <input type="number" name="minutos" min="1" max="{{ t.duracion_minutos }}"
+                           value="{{ t.duracion_minutos }}" required>
+                </label>
+                <button type="submit" class="btn mini ace">Completar (+pts)</button>
+            </form>
+            {% endif %}
+        </div>
+    </article>
+
+    {% else %}
+    {# ── Tarjeta de tarea normal ── #}
+    <article class="tarjeta {% if t.completada %}hecha{% endif %}">
+        <div class="tarjeta-vista">
+            <span class="tarjeta-nombre">{{ t.nombre }}</span>
+            <span class="tarjeta-meta">{{ t.dificultad }}★ · {{ t.duracion_minutos }} min{% if t.hora %} · {{ t.hora.strftime('%H:%M') }}{% endif %} · {{ t.fecha.isoformat() }}</span>
+            <p class="hint-riesgo" data-task-id="{{ t.id }}"></p>
+        </div>
+        <div class="acciones">
+            <form method="post" action="/tareas/{{ t.id }}/toggle-completado">
+                <button type="submit" class="btn mini {% if t.completada %}ok{% endif %}">
+                    {% if t.completada %}Desmarcar{% else %}Completar (+pts){% endif %}
+                </button>
+            </form>
+            <button type="button" class="btn mini btn-editar" data-target="form-edit-{{ t.id }}">Editar</button>
+            <form method="post" action="/tareas/{{ t.id }}/borrar" onsubmit="return confirm('¿Borrar esta tarea?');">
+                <button type="submit" class="btn mini danger">Borrar</button>
+            </form>
+        </div>
+        <form method="post" action="/tareas/{{ t.id }}/editar" class="form-inline oculto" id="form-edit-{{ t.id }}">
+            <div class="fila-sup">
+                <label class="grow">
+                    Nombre<br>
+                    <input type="text" name="nombre" value="{{ t.nombre }}" required maxlength="200">
+                </label>
+                <label>
+                    Fecha<br>
+                    <input type="date" name="fecha" value="{{ t.fecha.isoformat() }}">
+                </label>
+            </div>
+            <div class="fila-mid">
+                <label>Hora<br><input type="time" name="hora" value="{{ t.hora.strftime('%H:%M') if t.hora else '' }}"></label>
+                <label>Dificultad<br><input type="number" name="dificultad" min="1" max="5" value="{{ t.dificultad }}"></label>
+                <label>Min<br><input type="number" name="duracion_minutos" min="1" max="480" value="{{ t.duracion_minutos }}"></label>
+                <label style="display:flex;flex-direction:row;align-items:center;gap:0.4rem;cursor:pointer"><input type="checkbox" name="movible" {% if t.movible %}checked{% endif %}> Movible</label>
+                <button type="submit" class="btn mini">Actualizar</button>
+            </div>
+        </form>
+    </article>
+    {% endif %}
+
+    {% endfor %}
+</section>
+{% endblock %}

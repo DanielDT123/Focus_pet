@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if error %}
+<div class="alerta-error" role="alert">{{ error }}</div>
+{% endif %}
+
+<div class="fecha-nav">
+    <a class="btn mini" href="/calendario">« Volver al calendario</a>
+</div>
+
+<section class="panel">
+    <h3>Nuevo plan de estudio</h3>
+    <form class="form-stack" method="post" action="/planificacion/nueva">
+        <label>Nombre
+            <input type="text" name="nombre" required maxlength="200" placeholder="Examen de cálculo">
+        </label>
+        <label>Fecha límite
+            <input type="date" name="fecha_limite" required value="{{ fecha_hoy }}">
+        </label>
+        <label>Horas totales
+            <input type="number" name="horas_totales" min="0" step="0.5" value="10" required>
+        </label>
+        <label>Horas por día (orientativo)
+            <input type="number" name="horas_por_dia" min="0" step="0.5" value="1">
+        </label>
+        <fieldset class="plan-dias">
+            <legend>Días disponibles</legend>
+            {% set dias_sem = [(0, 'Lun'), (1, 'Mar'), (2, 'Mié'), (3, 'Jue'), (4, 'Vie'), (5, 'Sáb'), (6, 'Dom')] %}
+            {% for valor, etiqueta in dias_sem %}
+            <label class="plan-dia-check">
+                <input type="checkbox" name="dias_disponibles" value="{{ valor }}" {% if valor < 5 %}checked{% endif %}>
+                <span>{{ etiqueta }}</span>
+            </label>
+            {% endfor %}
+        </fieldset>
+        <label>Días excluidos (fechas YYYY-MM-DD separadas por coma)
+            <input type="text" name="dias_excluidos" placeholder="2026-05-15, 2026-05-22">
+        </label>
+        <button type="submit" class="btn ace">Crear plan</button>
+    </form>
+</section>
+
+<section class="lista-tareas">
+    <h3>Planes activos</h3>
+    {% if not planes %}
+    <p class="empty-msg">Sin planes activos. Crea uno arriba para repartir tus horas de estudio.</p>
+    {% endif %}
+    {% for p in planes %}
+    <article class="tarjeta plan-card">
+        <div class="tarjeta-vista">
+            <span class="tarjeta-nombre">{{ p.nombre }}</span>
+            <span class="tarjeta-meta">
+                Hasta {{ p.fecha_limite }} ·
+                {{ '%.1f'|format(p.horas_totales) }} h totales ·
+                {{ p.n_sesiones }} sesion{% if p.n_sesiones != 1 %}es{% endif %}
+                {% if p.horas_por_dia %} · {{ '%.1f'|format(p.horas_por_dia) }} h/día objetivo{% endif %}
+            </span>
+        </div>
+
+        {% if p.sesiones %}
+        <table class="plan-tabla">
+            <thead>
+                <tr><th>Fecha</th><th>Minutos</th></tr>
+            </thead>
+            <tbody>
+                {% for s in p.sesiones %}
+                <tr>
+                    <td>{{ s.fecha }}</td>
+                    <td>{{ s.minutos }} min</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="empty-msg">No hay días disponibles dentro del plazo.</p>
+        {% endif %}
+
+        <div class="acciones">
+            <form method="post" action="/planificacion/{{ p.id }}/borrar"
+                  onsubmit="return confirm('¿Eliminar este plan?');">
+                <button type="submit" class="btn mini danger">Borrar plan</button>
+            </form>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% endblock %}

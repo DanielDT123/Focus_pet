@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ titulo_app }}{% endblock %} — FocusPet</title>
+    <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web/src/duotone/style.css">
+    <link rel="stylesheet" href="/static/style.css?v={{ static_ver }}">
+</head>
+<body>
+    {# Clase nivel-mascota: triste | normal | feliz | epico #}
+    <header class="barra-sup">
+        <div class="brand">
+            <div class="mascota-wrap mascota-{{ mascota_css }}">
+                {% include "partials/logo.html" %}
+            </div>
+            <div class="brand-text">
+                <h1 class="logo">FocusPet</h1>
+                <p class="sub">{{ mascota_texto }}</p>
+                {% if pts_rango > 0 %}
+                {% set pct = [(pts_nivel * 100 // pts_rango), 100] | min %}
+                <div class="nivel-barra-wrap">
+                    <div class="nivel-barra nivel-barra-{{ mascota_css }}" style="width: {{ pct }}%"></div>
+                </div>
+                <p class="nivel-info">
+                    <span class="nivel-label nivel-{{ mascota_css }}">{{ nivel_nombre }}</span>
+                    · faltan {{ pts_rango - pts_nivel }} pts
+                </p>
+                {% else %}
+                <p class="nivel-info">
+                    <span class="nivel-label nivel-epico">{{ nivel_nombre }}</span>
+                    · nivel máximo ✦
+                </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="metrics">
+            <span class="chip"><strong>{{ puntos }}</strong> puntos</span>
+            <span class="chip streak">Racha 🔥 {{ racha }} día{% if racha != 1 %}s{% endif %}</span>
+            <span class="chip ai-mini" id="forecast-chip">Semana próx.: <span id="forecast-hint">{% if forecast_semana_proxima is none %}—{% else %}{{ "%.1f"|format(forecast_semana_proxima) }}/10{% endif %}</span></span>
+        </div>
+
+        <nav class="nav-switch">
+            <a class="btn {% if vista_activa=='cal' %}activo{% endif %}" href="/calendario">Calendario</a>
+            <a class="btn {% if vista_activa=='list' %}activo{% endif %}" href="/lista?fecha={{ fecha_hoy }}">Lista del día</a>
+            <a class="btn {% if vista_activa=='plan' %}activo{% endif %}" href="/planificacion">Planificación</a>
+            <button type="button" class="btn ace" id="btn-organizar">Organizar mis tareas</button>
+        </nav>
+    </header>
+
+    <main class="principal">
+        <h2 class="page-title">{{ titulo_seccion }}</h2>
+        {% block content %}{% endblock %}
+
+        <section id="organizer-panel" class="organizer hidden" aria-live="polite"></section>
+    </main>
+
+    <script src="/static/app.js?v={{ static_ver }}"></script>
+</body>
+</html>
